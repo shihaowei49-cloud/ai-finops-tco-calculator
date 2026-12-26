@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="description" content="Deterministic AI &amp; Cloud FinOps TCO workbench: LLM input/output/cached token spend with agent retry multiplier, RAG vector DB storage + query compute, and GPU vs API break-even crossover.">
+  <title>AI &amp; Cloud FinOps TCO Calculator</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <span class="brand">AI FinOps TCO Calculator</span>
+      <nav aria-label="Workbench navigation">
+        <a href="https://budgethub.aldersuite.com/">BudgetHub</a>
+        <a href="https://budgethub.aldersuite.com/tools/ai-token-cost-calculator">AI Token Cost Calculator</a>
+        <a href="https://budgethub.aldersuite.com/tools/rag-vector-db-tco-calculator">RAG Vector DB TCO Tool</a>
+        <a href="./LICENSE">MIT License</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <h1>AI &amp; Cloud FinOps TCO Workbench</h1>
+      <p class="subtitle">Model LLM prompt-cache savings, agentic retry amplification, RAG vector database storage + query compute, and the monthly request crossover between cloud APIs and self-hosted GPUs.</p>
+
+      <div class="kpi-strip" role="status" aria-live="polite">
+        <div class="kpi"><span>Monthly Total Budget</span><strong id="k-monthly">$0.00</strong></div>
+        <div class="kpi"><span>Annualized Run Rate</span><strong id="k-annual">$0.00</strong></div>
+        <div class="kpi"><span>Prompt-Cache Savings / Mo</span><strong id="k-cache">$0.00</strong></div>
+        <div class="kpi"><span>GPU Break-Even Volume</span><strong id="k-breakeven">—</strong></div>
+      </div>
+    </section>
+
+    <div class="grid-main">
+      <section class="panel" aria-labelledby="inputs-heading">
+        <h2 id="inputs-heading">Workload, RAG Vector Index &amp; GPU Assumptions</h2>
+        <div class="toolbar">
+          <button type="button" id="btn-frontier" class="primary">Frontier RAG Agent (240k req/mo)</button>
+          <button type="button" id="btn-fast">High-Volume Fast Tier (1.2M req/mo)</button>
+        </div>
+
+        <form id="finops-form">
+          <h3 class="subhead" style="margin-top:0;">1. LLM Token Economics &amp; Agent Retries</h3>
+          <div class="fields-3">
+            <label>Monthly User Requests
+              <input id="l-requests" type="number" min="0" step="1000" required>
+            </label>
+            <label>Input Tokens / Attempt
+              <input id="l-in-tok" type="number" min="0" step="50" required>
+            </label>
+            <label>Output Tokens / Attempt
+              <input id="l-out-tok" type="number" min="0" step="50" required>
+            </label>
+          </div>
+          <div class="fields-3">
+            <label>Prompt Cache Hit (%)
+              <input id="l-cache-pct" type="number" min="0" max="100" step="1" required>
+            </label>
+            <label>Agent Retry Multiplier (&ge;1.0)
+              <input id="l-retry" type="number" min="1" max="20" step="0.05" required>
+            </label>
+            <label>Contingency Reserve (%)
+              <input id="l-reserve" type="number" min="0" max="100" step="1" required>
+            </label>
+          </div>
+          <div class="fields-3">
+            <label>Uncached Input ($ / 1M)
+              <input id="l-rate-in" type="number" min="0" step="0.01" required>
+            </label>
+            <label>Cached Input ($ / 1M)
+              <input id="l-rate-cache" type="number" min="0" step="0.01" required>
+            </label>
+            <label>Output ($ / 1M)
+              <input id="l-rate-out" type="number" min="0" step="0.01" required>
+            </label>
+          </div>
+
+          <h3 class="subhead">2. RAG Vector Database Storage &amp; Query Compute</h3>
+          <div class="fields-3">
+            <label>Stored Vectors (Millions)
+              <input id="r-vectors" type="number" min="0" step="0.5" required>
+            </label>
+            <label>Storage Footprint (GB / 1M)
+              <input id="r-gb-per-m" type="number" min="0" step="0.1" required>
+            </label>
+            <label>Storage Rate ($ / GB-mo)
+              <input id="r-storage-usd" type="number" min="0" step="0.01" required>
+            </label>
+          </div>
+          <div class="fields-3">
+            <label>Monthly Searches (Millions)
+              <input id="r-searches" type="number" min="0" step="0.5" required>
+            </label>
+            <label>Query Compute ($ / 1M)
+              <input id="r-search-usd" type="number" min="0" step="0.1" required>
+            </label>
+            <label>Cluster Base Fee ($ / mo)
+              <input id="r-base-usd" type="number" min="0" step="10" required>
+            </label>
+          </div>
+
+          <h3 class="subhead">3. Self-Hosted Dedicated GPU Cluster Comparison</h3>
+          <div class="fields-3">
+            <label>GPU Count
+              <input id="g-count" type="number" min="1" step="1" required>
+            </label>
+            <label>Hourly Rate ($ / GPU-hr)
+              <input id="g-hourly" type="number" min="0" step="0.05" required>
+            </label>
+            <label>Fixed MLOps Overhead ($/mo)
+              <input id="g-ops" type="number" min="0" step="10" required>
+            </label>
+          </div>
+          <div class="fields-2" style="margin-bottom:0;">
+            <label>Active Inference Latency (sec / req)
+              <input id="g-latency" type="number" min="0.1" step="0.1" required>
+            </label>
+            <label>Batch Concurrency Slots / GPU
+              <input id="g-concurrency" type="number" min="1" step="1" required>
+            </label>
+          </div>
+        </form>
+        <p id="form-error" class="error-msg" hidden></p>
+      </section>
+
+      <section class="panel" aria-labelledby="results-heading">
+        <h2 id="results-heading">Monthly &amp; Annual FinOps TCO Ledger</h2>
+        <div id="tco-ledger" class="ledger"></div>
+
+        <div id="gpu-callout" class="callout"></div>
+
+        <h2 style="margin-top:1.15rem;">Volume Sensitivity &amp; Crossover Table</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Monthly Requests</th>
+                <th scope="col">Cloud LLM API</th>
+                <th scope="col">Self-Hosted GPU</th>
+                <th scope="col">Lower-Cost Route</th>
+              </tr>
+            </thead>
+            <tbody id="sensitivity-rows"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="wrap">
+    <ul>
+      <li><a href="https://budgethub.aldersuite.com/">BudgetHub — AI Infrastructure Budget &amp; CFO Workbook Suite</a></li>
+      <li><a href="https://budgethub.aldersuite.com/tools/ai-token-cost-calculator">AI Token Cost Calculator</a></li>
+      <li><a href="https://budgethub.aldersuite.com/tools/rag-vector-db-tco-calculator">RAG Vector DB TCO Calculator</a></li>
+      <li><a href="./LICENSE">MIT License</a></li>
+    </ul>
+    <p>Zero-dependency browser FinOps TCO model. Validate real p95 context length, cache hit ratio, and GPU concurrency against production traces before committing reserved capacity.</p>
+  </footer>
+</body>
+</html>

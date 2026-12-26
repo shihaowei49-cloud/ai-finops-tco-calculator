@@ -1,0 +1,33 @@
+{
+  "name": "ai-finops-tco-calculator",
+  "version": "1.0.0",
+  "description": "Deterministic AI & Cloud FinOps TCO modeling: LLM prompt-cache & agent retry token economics, RAG vector DB storage + query compute TCO, and self-hosted GPU vs API break-even crossover.",
+  "type": "module",
+  "exports": "./src/index.js",
+  "bin": {
+    "ai-finops-tco": "./src/cli.js"
+  },
+  "files": [
+    "src/",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "finops",
+    "llm-pricing",
+    "token-cost-calculator",
+    "prompt-caching",
+    "rag",
+    "vector-database",
+    "gpu-breakeven",
+    "tco"
+  ],
+  "license": "MIT",
+  "homepage": "https://budgethub.aldersuite.com/"
+}
