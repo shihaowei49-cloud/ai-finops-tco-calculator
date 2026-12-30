@@ -5,7 +5,9 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
   FINOPS_PRESETS,
+  GITHUB_ACTIONS_RUNNER_RATES,
   calculateFinopsStackTco,
+  calculateGithubActionsRunnerMatrix,
   calculateGpuBreakEven,
   calculateLlmTokenTco,
   calculateRagVectorTco,
@@ -195,6 +197,168 @@ test('CLI runs built-in FinOps presets in both text and JSON formats', () => {
   const parsed = JSON.parse(out[0]);
   assert.ok(parsed.totals.monthlyTotalCents > 0);
   assert.ok(parsed.gpuBreakEven.breakEvenMonthlyRequests > 0);
+});
+
+test('GitHub Actions Linux 2–64 core standard vs larger runner rates and self-hosted break-even match 2026 benchmarks', () => {
+  const result = calculateGithubActionsRunnerMatrix({
+    monthlyMinutes: 40_000,
+    os: 'linux',
+    cores: 4,
+    selfHostedMonthlyUsd: 320,
+  });
+
+  assert.equal(result.selected.os, 'linux');
+  assert.equal(result.selected.cores, 4);
+  assert.equal(result.selected.tier, 'larger');
+  assert.equal(result.selected.usdPerMinute, 0.012);
+  assert.equal(result.selected.usdPerHour, 0.72);
+  assert.equal(result.selected.monthlyHostedCents, 48_000);
+  assert.equal(result.selected.annualHostedCents, 576_000);
+  assert.equal(result.selected.selfHostedMonthlyCents, 32_000);
+  assert.equal(result.selected.monthlySavingsCents, 16_000);
+  assert.equal(result.selected.annualSavingsCents, 192_000);
+  assert.equal(result.selected.breakEvenMinutes, Math.ceil(320 / 0.012));
+  assert.equal(result.selected.recommendedOption, 'self-hosted-runner');
+
+  const linuxRows = result.matrix.filter((row) => row.os === 'linux');
+  assert.deepEqual(
+    linuxRows.map((row) => [row.cores, row.tier, row.usdPerMinute, row.usdPerHour]),
+    [
+      [2, 'standard', 0.006, 0.36],
+      [4, 'larger', 0.012, 0.72],
+      [8, 'larger', 0.022, 1.32],
+      [16, 'larger', 0.042, 2.52],
+      [32, 'larger', 0.082, 4.92],
+      [64, 'larger', 0.162, 9.72],
+    ]
+  );
+
+  // Exact integer micro-dollar division avoids IEEE-754 ceil off-by-one at exact boundaries ($240 / $0.006 = 40,000 min)
+  const exactBoundary = calculateGithubActionsRunnerMatrix({
+    monthlyMinutes: 40_000,
+    os: 'linux',
+    cores: 2,
+    selfHostedMonthlyUsd: 240,
+  });
+  assert.equal(exactBoundary.selected.breakEvenMinutes, 40_000);
+  assert.equal(exactBoundary.selected.monthlySavingsCents, 0);
+  assert.equal(exactBoundary.selected.recommendedOption, 'github-hosted');
+});
+
+test('GitHub Actions Windows 2–64 core and macOS standard vs larger runners reconcile hourly rates and crossover recommendations', () => {
+  const win64 = calculateGithubActionsRunnerMatrix({
+    monthlyMinutes: 1_000,
+    os: 'Windows',
+    cores: 64,
+    selfHostedMonthlyUsd: 500,
+  });
+  assert.equal(win64.selected.os, 'windows');
+  assert.equal(win64.selected.tier, 'larger');
+  assert.equal(win64.selected.usdPerMinute, 0.322);
+  assert.equal(win64.selected.usdPerHour, 19.32);
+  assert.equal(win64.selected.monthlyHostedCents, 32_200);
+  assert.equal(win64.selected.recommendedOption, 'github-hosted');
+  assert.equal(win64.selected.monthlySavingsCents, -17_800);
+
+  const winRows = win64.matrix.filter((row) => row.os === 'windows');
+  assert.deepEqual(
+    winRows.map((row) => [row.cores, row.usdPerMinute, row.usdPerHour]),
+    [
+      [2, 0.01, 0.6],
+      [4, 0.022, 1.32],
+      [8, 0.042, 2.52],
+      [16, 0.082, 4.92],
+      [32, 0.162, 9.72],
+      [64, 0.322, 19.32],
+    ]
+  );
+
+  const macStandard = calculateGithubActionsRunnerMatrix({
+    monthlyMinutes: 40_000,
+    os: 'macos',
+    cores: 4,
+    selfHostedMonthlyUsd: 2_000,
+  });
+  assert.equal(macStandard.selected.tier, 'standard');
+  assert.equal(macStandard.selected.usdPerMinute, 0.062);
+  assert.equal(macStandard.selected.usdPerHour, 3.72);
+  assert.equal(macStandard.selected.monthlyHostedCents, 248_000);
+  assert.equal(macStandard.selected.monthlySavingsCents, 48_000);
+  assert.equal(macStandard.selected.recommendedOption, 'self-hosted-runner');
+
+  const macLarger = calculateGithubActionsRunnerMatrix({
+    monthlyMinutes: 40_000,
+    os: 'macos',
+    cores: 12,
+    selfHostedMonthlyUsd: 2_000,
+  });
+  assert.equal(macLarger.selected.tier, 'larger');
+  assert.equal(macLarger.selected.usdPerMinute, 0.102);
+  assert.equal(macLarger.selected.usdPerHour, 6.12);
+  assert.equal(macLarger.selected.monthlyHostedCents, 408_000);
+  assert.ok(Object.isFrozen(GITHUB_ACTIONS_RUNNER_RATES));
+});
+
+test('GitHub Actions runner matrix handles omitted self-hosted baseline and rejects unsupported OS/core combinations', () => {
+  const hostedOnly = calculateGithubActionsRunnerMatrix({
+    monthlyMinutes: 10_000,
+  });
+  assert.equal(hostedOnly.selected.os, 'linux');
+  assert.equal(hostedOnly.selected.cores, 2);
+  assert.equal(hostedOnly.selected.monthlyHostedCents, 6_000);
+  assert.equal(hostedOnly.selected.selfHostedMonthlyCents, null);
+  assert.equal(hostedOnly.selected.breakEvenMinutes, null);
+  assert.equal(hostedOnly.selected.monthlySavingsCents, null);
+  assert.equal(hostedOnly.selected.recommendedOption, 'github-hosted');
+
+  assert.throws(() => calculateGithubActionsRunnerMatrix(null), TypeError);
+  assert.throws(
+    () => calculateGithubActionsRunnerMatrix({ monthlyMinutes: -1, os: 'linux', cores: 2 }),
+    /monthlyMinutes/
+  );
+  assert.throws(
+    () => calculateGithubActionsRunnerMatrix({ monthlyMinutes: 1000, os: 'freebsd', cores: 2 }),
+    /os/
+  );
+  assert.throws(
+    () => calculateGithubActionsRunnerMatrix({ monthlyMinutes: 1000, os: 'linux', cores: 12 }),
+    /cores/
+  );
+  assert.throws(
+    () =>
+      calculateGithubActionsRunnerMatrix({
+        monthlyMinutes: 1000,
+        os: 'linux',
+        cores: 4,
+        selfHostedMonthlyUsd: -10,
+      }),
+    /selfHostedMonthlyUsd/
+  );
+});
+
+test('CLI supports --preset ci-runners in both text and JSON formats', () => {
+  const jsonOut = [];
+  const jsonErr = [];
+  const jsonCode = runCli(['--preset', 'ci-runners', '--format', 'json'], {
+    stdout: (s) => jsonOut.push(s),
+    stderr: (s) => jsonErr.push(s),
+  });
+  assert.equal(jsonCode, 0);
+  assert.equal(jsonErr.length, 0);
+  const parsed = JSON.parse(jsonOut[0]);
+  assert.equal(parsed.selected.os, 'linux');
+  assert.equal(parsed.selected.cores, 4);
+  assert.equal(parsed.selected.monthlyHostedCents, 48_000);
+  assert.ok(Array.isArray(parsed.matrix) && parsed.matrix.length >= 14);
+
+  const textOut = [];
+  const textCode = runCli(['--preset', 'ci-runners'], {
+    stdout: (s) => textOut.push(s),
+    stderr: (s) => jsonErr.push(s),
+  });
+  assert.equal(textCode, 0);
+  assert.match(textOut[0], /GitHub Actions CI Runner Cost Matrix/);
+  assert.match(textOut[0], /\$480\.00/);
 });
 
 test('docs/lib.js stays byte-identical to src/index.js for GitHub Pages deployment', () => {

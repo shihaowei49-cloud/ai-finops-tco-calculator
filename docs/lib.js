@@ -402,6 +402,232 @@ export function calculateFinopsStackTco({ llm, rag = null, gpu = null, reservePc
   };
 }
 
+export const CI_RUNNER_PRESET = Object.freeze({
+  name: 'GitHub Actions 4-Core Linux vs Managed/Self-Hosted Runner (40k min/mo)',
+  monthlyMinutes: 40_000,
+  os: 'linux',
+  cores: 4,
+  selfHostedMonthlyUsd: 320,
+});
+
+export const GITHUB_ACTIONS_RUNNER_RATES = Object.freeze({
+  linux: Object.freeze({
+    2: Object.freeze({
+      tier: 'standard',
+      label: '2-core Linux x64 (Standard / Larger)',
+      rateMicrosPerMinute: 6_000,
+      usdPerMinute: 0.006,
+      usdPerHour: 0.36,
+    }),
+    4: Object.freeze({
+      tier: 'larger',
+      label: '4-core Linux x64 Larger Runner',
+      rateMicrosPerMinute: 12_000,
+      usdPerMinute: 0.012,
+      usdPerHour: 0.72,
+    }),
+    8: Object.freeze({
+      tier: 'larger',
+      label: '8-core Linux x64 Larger Runner',
+      rateMicrosPerMinute: 22_000,
+      usdPerMinute: 0.022,
+      usdPerHour: 1.32,
+    }),
+    16: Object.freeze({
+      tier: 'larger',
+      label: '16-core Linux x64 Larger Runner',
+      rateMicrosPerMinute: 42_000,
+      usdPerMinute: 0.042,
+      usdPerHour: 2.52,
+    }),
+    32: Object.freeze({
+      tier: 'larger',
+      label: '32-core Linux x64 Larger Runner',
+      rateMicrosPerMinute: 82_000,
+      usdPerMinute: 0.082,
+      usdPerHour: 4.92,
+    }),
+    64: Object.freeze({
+      tier: 'larger',
+      label: '64-core Linux x64 Larger Runner',
+      rateMicrosPerMinute: 162_000,
+      usdPerMinute: 0.162,
+      usdPerHour: 9.72,
+    }),
+  }),
+  windows: Object.freeze({
+    2: Object.freeze({
+      tier: 'standard',
+      label: '2-core Windows x64 (Standard)',
+      rateMicrosPerMinute: 10_000,
+      usdPerMinute: 0.01,
+      usdPerHour: 0.6,
+    }),
+    4: Object.freeze({
+      tier: 'larger',
+      label: '4-core Windows x64 Larger Runner',
+      rateMicrosPerMinute: 22_000,
+      usdPerMinute: 0.022,
+      usdPerHour: 1.32,
+    }),
+    8: Object.freeze({
+      tier: 'larger',
+      label: '8-core Windows x64 Larger Runner',
+      rateMicrosPerMinute: 42_000,
+      usdPerMinute: 0.042,
+      usdPerHour: 2.52,
+    }),
+    16: Object.freeze({
+      tier: 'larger',
+      label: '16-core Windows x64 Larger Runner',
+      rateMicrosPerMinute: 82_000,
+      usdPerMinute: 0.082,
+      usdPerHour: 4.92,
+    }),
+    32: Object.freeze({
+      tier: 'larger',
+      label: '32-core Windows x64 Larger Runner',
+      rateMicrosPerMinute: 162_000,
+      usdPerMinute: 0.162,
+      usdPerHour: 9.72,
+    }),
+    64: Object.freeze({
+      tier: 'larger',
+      label: '64-core Windows x64 Larger Runner',
+      rateMicrosPerMinute: 322_000,
+      usdPerMinute: 0.322,
+      usdPerHour: 19.32,
+    }),
+  }),
+  macos: Object.freeze({
+    4: Object.freeze({
+      tier: 'standard',
+      label: 'macOS Apple Silicon M1 (3/4-core Standard)',
+      rateMicrosPerMinute: 62_000,
+      usdPerMinute: 0.062,
+      usdPerHour: 3.72,
+    }),
+    12: Object.freeze({
+      tier: 'larger',
+      label: 'macOS Apple Silicon M2 Pro (12-core Larger)',
+      rateMicrosPerMinute: 102_000,
+      usdPerMinute: 0.102,
+      usdPerHour: 6.12,
+    }),
+  }),
+});
+
+function evaluateRunnerSku(osKey, coreCount, sku, monthlyMinutes, selfHostedMonthlyUsd) {
+  const usdPerMinute = sku.rateMicrosPerMinute / 1_000_000;
+  const usdPerHour = (sku.rateMicrosPerMinute * 60) / 1_000_000;
+  const monthlyHostedUsd = (monthlyMinutes * sku.rateMicrosPerMinute) / 1_000_000;
+  const monthlyHostedCents = usdToCents(monthlyHostedUsd);
+  const annualHostedCents = monthlyHostedCents * 12;
+
+  if (selfHostedMonthlyUsd === null) {
+    return {
+      os: osKey,
+      cores: coreCount,
+      tier: sku.tier,
+      label: sku.label,
+      usdPerMinute,
+      usdPerHour,
+      monthlyHostedUsd,
+      monthlyHostedCents,
+      annualHostedCents,
+      selfHostedMonthlyUsd: null,
+      selfHostedMonthlyCents: null,
+      monthlySavingsCents: null,
+      annualSavingsCents: null,
+      breakEvenMinutes: null,
+      breakEvenHours: null,
+      recommendedOption: 'github-hosted',
+    };
+  }
+
+  const selfHostedMonthlyCents = usdToCents(selfHostedMonthlyUsd);
+  const selfHostedMicros = Math.round(selfHostedMonthlyUsd * 1_000_000);
+  const breakEvenMinutes =
+    selfHostedMicros === 0 ? 0 : Math.ceil(selfHostedMicros / sku.rateMicrosPerMinute);
+  const breakEvenHours = breakEvenMinutes / 60;
+  const monthlySavingsCents = monthlyHostedCents - selfHostedMonthlyCents;
+
+  return {
+    os: osKey,
+    cores: coreCount,
+    tier: sku.tier,
+    label: sku.label,
+    usdPerMinute,
+    usdPerHour,
+    monthlyHostedUsd,
+    monthlyHostedCents,
+    annualHostedCents,
+    selfHostedMonthlyUsd,
+    selfHostedMonthlyCents,
+    monthlySavingsCents,
+    annualSavingsCents: monthlySavingsCents * 12,
+    breakEvenMinutes,
+    breakEvenHours,
+    recommendedOption: selfHostedMonthlyCents < monthlyHostedCents ? 'self-hosted-runner' : 'github-hosted',
+  };
+}
+
+export function calculateGithubActionsRunnerMatrix(input) {
+  ensureObject(input, 'GitHub Actions runner input');
+  const monthlyMinutes = nonNegativeNumber(input.monthlyMinutes, 'monthlyMinutes');
+  const rawOs = input.os ?? 'linux';
+  if (typeof rawOs !== 'string') {
+    throw new RangeError('os must be "linux", "windows", or "macos".');
+  }
+  const osKey = rawOs.trim().toLowerCase();
+  if (!Object.hasOwn(GITHUB_ACTIONS_RUNNER_RATES, osKey)) {
+    throw new RangeError(`Unsupported os "${rawOs}". Supported values: linux, windows, macos.`);
+  }
+
+  const osRates = GITHUB_ACTIONS_RUNNER_RATES[osKey];
+  const defaultCores = osKey === 'macos' ? 4 : 2;
+  const rawCores = input.cores ?? defaultCores;
+  if (typeof rawCores !== 'number' || !Number.isInteger(rawCores)) {
+    throw new RangeError('cores must be a supported integer core count.');
+  }
+  const normalizedCores = osKey === 'macos' && rawCores === 3 ? 4 : rawCores;
+  if (!Object.hasOwn(osRates, normalizedCores)) {
+    throw new RangeError(
+      `Unsupported cores ${rawCores} for os "${osKey}". Supported cores: ${Object.keys(osRates).join(', ')}.`
+    );
+  }
+
+  const selfHostedMonthlyUsd =
+    input.selfHostedMonthlyUsd == null
+      ? null
+      : nonNegativeNumber(input.selfHostedMonthlyUsd, 'selfHostedMonthlyUsd');
+
+  const matrix = [];
+  for (const runnerOs of ['linux', 'windows', 'macos']) {
+    const table = GITHUB_ACTIONS_RUNNER_RATES[runnerOs];
+    for (const coreKey of Object.keys(table).map(Number).sort((a, b) => a - b)) {
+      matrix.push(
+        evaluateRunnerSku(runnerOs, coreKey, table[coreKey], monthlyMinutes, selfHostedMonthlyUsd)
+      );
+    }
+  }
+
+  const selected = evaluateRunnerSku(
+    osKey,
+    normalizedCores,
+    osRates[normalizedCores],
+    monthlyMinutes,
+    selfHostedMonthlyUsd
+  );
+
+  return {
+    monthlyMinutes,
+    selfHostedMonthlyUsd,
+    selected,
+    matrix,
+  };
+}
+
 export const FINOPS_PRESETS = Object.freeze({
   frontierRagAgent: Object.freeze({
     name: 'Frontier RAG Research Agent',

@@ -2,8 +2,10 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import {
+  CI_RUNNER_PRESET,
   FINOPS_PRESETS,
   calculateFinopsStackTco,
+  calculateGithubActionsRunnerMatrix,
   formatUsdCents,
 } from './index.js';
 
@@ -11,7 +13,7 @@ const HELP_TEXT = `Usage: ai-finops-tco [stack.json] [options]
 
 Options:
   --sample           Run the built-in Frontier RAG Research Agent preset
-  --preset <name>    Run a built-in preset: "frontierRagAgent" or "onPremWorkstation"
+  --preset <name>    Run a built-in preset: "frontierRagAgent", "onPremWorkstation", or "ci-runners"
   --format <fmt>     Output format: "text" (default) or "json"
   -h, --help         Show this help message
 `;
@@ -42,6 +44,22 @@ export function formatFinopsText(report) {
         `  Current Volume Recommendation: ${gpuBreakEven.currentComparison.recommendedOption} (API ${formatUsdCents(gpuBreakEven.currentComparison.apiMonthlyCents)} vs GPU ${formatUsdCents(gpuBreakEven.currentComparison.selfHostedMonthlyCents)})`
       );
     }
+  }
+  return lines.join('\n');
+}
+
+export function formatCiRunnerMatrixText(report) {
+  const { selected, monthlyMinutes } = report;
+  const lines = [
+    `GitHub Actions CI Runner Cost Matrix (${Math.round(monthlyMinutes).toLocaleString('en-US')} billable min/mo)`,
+    `  Selected SKU: ${selected.label} ($${selected.usdPerMinute.toFixed(3)}/min | $${selected.usdPerHour.toFixed(2)}/hr)`,
+    `  GitHub-Hosted Spend: ${formatUsdCents(selected.monthlyHostedCents)}/mo | ${formatUsdCents(selected.annualHostedCents)}/yr`,
+  ];
+  if (selected.selfHostedMonthlyCents !== null) {
+    lines.push(
+      `  Self-Hosted / Managed Baseline: ${formatUsdCents(selected.selfHostedMonthlyCents)}/mo (Break-Even: ${selected.breakEvenMinutes.toLocaleString('en-US')} min/mo)`,
+      `  Recommendation: ${selected.recommendedOption} (Monthly Delta: ${formatUsdCents(selected.monthlySavingsCents)})`
+    );
   }
   return lines.join('\n');
 }
@@ -83,11 +101,22 @@ export function runCli(argv = process.argv.slice(2), io = {}) {
     return 2;
   }
 
+  if (presetName === 'ci-runners' || presetName === 'ciRunners') {
+    const report = calculateGithubActionsRunnerMatrix(CI_RUNNER_PRESET);
+    if (format === 'json') {
+      writeOut(JSON.stringify(report, null, 2));
+    } else {
+      writeOut(formatCiRunnerMatrixText(report));
+    }
+    return 0;
+  }
+
   let stackInput;
   try {
     if (presetName) {
       if (!Object.hasOwn(FINOPS_PRESETS, presetName)) {
-        writeErr(`Unknown preset "${presetName}". Available: ${Object.keys(FINOPS_PRESETS).join(', ')}`);
+        const available = [...Object.keys(FINOPS_PRESETS), 'ci-runners'].join(', ');
+        writeErr(`Unknown preset "${presetName}". Available: ${available}`);
         return 2;
       }
       stackInput = FINOPS_PRESETS[presetName];

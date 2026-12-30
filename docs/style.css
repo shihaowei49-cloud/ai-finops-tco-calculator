@@ -70,8 +70,12 @@ h1 { margin: 0; font-size: clamp(1.6rem, 3.2vw, 2.35rem); line-height: 1.15; }
 .panel h2 { margin: 0 0 0.7rem; font-size: 1.06rem; }
 .subhead { margin: 1.05rem 0 0.55rem; font-size: 0.95rem; color: var(--violet); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-bottom: 0.85rem; }
+.fields-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.65rem; margin-bottom: 0.6rem; }
 .fields-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.65rem; margin-bottom: 0.6rem; }
 .fields-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.65rem; margin-bottom: 0.6rem; }
+.ci-panel { margin-bottom: 2rem; }
+.ci-desc { margin: 0 0 0.9rem; color: var(--muted); font-size: 0.9rem; max-width: 82ch; }
+.row-selected { background: rgba(34, 211, 238, 0.09); }
 label { display: grid; gap: 0.24rem; font-size: 0.82rem; color: var(--muted); font-weight: 600; }
 input, select, button { font: inherit; color: var(--text); }
 input, select {
@@ -124,9 +128,9 @@ footer {
 }
 footer ul { display: flex; flex-wrap: wrap; gap: 1.25rem; list-style: none; padding: 0; margin: 0 0 0.5rem; }
 @media (max-width: 62rem) {
-  .kpi-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpi-strip, .fields-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .grid-main { grid-template-columns: 1fr; }
 }
 @media (max-width: 42rem) {
-  .kpi-strip, .fields-3, .fields-2 { grid-template-columns: 1fr; }
+  .kpi-strip, .fields-4, .fields-3, .fields-2 { grid-template-columns: 1fr; }
 }

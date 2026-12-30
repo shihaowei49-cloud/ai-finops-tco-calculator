@@ -17,6 +17,7 @@
         <a href="https://budgethub.aldersuite.com/">BudgetHub</a>
         <a href="https://budgethub.aldersuite.com/tools/ai-token-cost-calculator">AI Token Cost Calculator</a>
         <a href="https://budgethub.aldersuite.com/tools/rag-vector-db-tco-calculator">RAG Vector DB TCO Tool</a>
+        <a href="https://budgethub.aldersuite.com/tools/github-actions-runner-cost-calculator">CI Runner Cost Calculator</a>
         <a href="./LICENSE">MIT License</a>
       </nav>
     </div>
@@ -149,6 +150,53 @@
         </div>
       </section>
     </div>
+
+    <section class="panel ci-panel" aria-labelledby="ci-runner-heading">
+      <div class="ci-header">
+        <div>
+          <h2 id="ci-runner-heading">GitHub Actions CI Runner Cost Matrix (2–64 Core Standard &amp; Larger Runners)</h2>
+          <p class="ci-desc">Compare per-minute and hourly compute rates across Linux, Windows, and macOS GitHub-hosted runners against self-hosted or managed runner break-even thresholds. Explore full multi-OS quotes in the <a href="https://budgethub.aldersuite.com/tools/github-actions-runner-cost-calculator">GitHub Actions Runner Cost Calculator</a> and <a href="https://budgethub.aldersuite.com/blog/ci-runner-cost-benchmark-2026">2026 CI Runner Cost Benchmark</a>.</p>
+        </div>
+      </div>
+
+      <form id="ci-form" class="fields-4">
+        <label>Billable CI Minutes / Month
+          <input id="ci-minutes" type="number" min="0" step="1000" value="40000" required>
+        </label>
+        <label>Runner OS
+          <select id="ci-os">
+            <option value="linux" selected>Linux x64</option>
+            <option value="windows">Windows x64</option>
+            <option value="macos">macOS Apple Silicon</option>
+          </select>
+        </label>
+        <label>vCPU Core Tier
+          <select id="ci-cores"></select>
+        </label>
+        <label>Self-Hosted / Managed Fixed ($/mo)
+          <input id="ci-self-hosted" type="number" min="0" step="10" value="320" required>
+        </label>
+      </form>
+
+      <div id="ci-callout" class="callout"></div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Runner SKU</th>
+              <th scope="col">Tier</th>
+              <th scope="col">USD / Min</th>
+              <th scope="col">USD / Hour</th>
+              <th scope="col">Hosted / Mo</th>
+              <th scope="col">Break-Even Min</th>
+              <th scope="col">Lower-Cost Route</th>
+            </tr>
+          </thead>
+          <tbody id="ci-matrix-rows"></tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <footer class="wrap">
@@ -156,9 +204,11 @@
       <li><a href="https://budgethub.aldersuite.com/">BudgetHub — AI Infrastructure Budget &amp; CFO Workbook Suite</a></li>
       <li><a href="https://budgethub.aldersuite.com/tools/ai-token-cost-calculator">AI Token Cost Calculator</a></li>
       <li><a href="https://budgethub.aldersuite.com/tools/rag-vector-db-tco-calculator">RAG Vector DB TCO Calculator</a></li>
+      <li><a href="https://budgethub.aldersuite.com/tools/github-actions-runner-cost-calculator">GitHub Actions Runner Cost Calculator</a></li>
+      <li><a href="https://budgethub.aldersuite.com/blog/ci-runner-cost-benchmark-2026">CI Runner Cost Benchmark 2026</a></li>
       <li><a href="./LICENSE">MIT License</a></li>
     </ul>
-    <p>Zero-dependency browser FinOps TCO model. Validate real p95 context length, cache hit ratio, and GPU concurrency against production traces before committing reserved capacity.</p>
+    <p>Zero-dependency browser FinOps TCO model. Validate real p95 context length, cache hit ratio, CI job minute rounding, and GPU concurrency against production traces before committing reserved capacity.</p>
   </footer>
 </body>
 </html>

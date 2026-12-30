@@ -1,6 +1,9 @@
 import {
+  CI_RUNNER_PRESET,
   FINOPS_PRESETS,
+  GITHUB_ACTIONS_RUNNER_RATES,
   calculateFinopsStackTco,
+  calculateGithubActionsRunnerMatrix,
   calculateGpuBreakEven,
   formatUsdCents,
 } from './lib.js';
@@ -186,5 +189,73 @@ function recalculate() {
 form.addEventListener('input', recalculate);
 document.querySelector('#btn-frontier').addEventListener('click', () => setInputs(FINOPS_PRESETS.frontierRagAgent));
 document.querySelector('#btn-fast').addEventListener('click', () => setInputs(FAST_HIGH_VOLUME));
+
+const ciForm = document.querySelector('#ci-form');
+const ciOs = document.querySelector('#ci-os');
+const ciCores = document.querySelector('#ci-cores');
+const ciCallout = document.querySelector('#ci-callout');
+const ciMatrixRows = document.querySelector('#ci-matrix-rows');
+
+function syncCiCoreOptions(preferredCore) {
+  const table = GITHUB_ACTIONS_RUNNER_RATES[ciOs.value] ?? GITHUB_ACTIONS_RUNNER_RATES.linux;
+  const available = Object.keys(table).map(Number).sort((a, b) => a - b);
+  const current = preferredCore ?? Number(ciCores.value);
+  const nextCore = available.includes(current) ? current : (available.includes(4) ? 4 : available[0]);
+  ciCores.replaceChildren();
+  for (const coreCount of available) {
+    const opt = el('option', `${coreCount}-core (${table[coreCount].tier})`);
+    opt.value = String(coreCount);
+    if (coreCount === nextCore) opt.selected = true;
+    ciCores.append(opt);
+  }
+}
+
+function recalculateCiMatrix() {
+  if (!ciForm) return;
+  const report = calculateGithubActionsRunnerMatrix({
+    monthlyMinutes: Math.max(0, Number(document.querySelector('#ci-minutes').value) || 0),
+    os: ciOs.value,
+    cores: Number(ciCores.value),
+    selfHostedMonthlyUsd: Math.max(0, Number(document.querySelector('#ci-self-hosted').value) || 0),
+  });
+  const sel = report.selected;
+  const savingsLabel =
+    sel.monthlySavingsCents >= 0
+      ? `saves ${formatUsdCents(sel.monthlySavingsCents)}/mo (${formatUsdCents(sel.annualSavingsCents)}/yr)`
+      : `costs ${formatUsdCents(Math.abs(sel.monthlySavingsCents))}/mo more than GitHub-hosted`;
+
+  ciCallout.textContent = `Selected: ${sel.label} at $${sel.usdPerMinute.toFixed(3)}/min ($${sel.usdPerHour.toFixed(2)}/hr). At ${report.monthlyMinutes.toLocaleString('en-US')} min/mo, GitHub-hosted costs ${formatUsdCents(sel.monthlyHostedCents)}/mo vs. ${formatUsdCents(sel.selfHostedMonthlyCents)}/mo self-hosted baseline (break-even crossover: ${sel.breakEvenMinutes.toLocaleString('en-US')} min/mo) — self-hosted ${savingsLabel}.`;
+
+  ciMatrixRows.replaceChildren();
+  for (const row of report.matrix) {
+    const tr = document.createElement('tr');
+    if (row.os === sel.os && row.cores === sel.cores) {
+      tr.className = 'row-selected';
+    }
+    tr.append(
+      el('td', row.label),
+      el('td', row.tier, 'mono'),
+      el('td', `$${row.usdPerMinute.toFixed(3)}`, 'mono'),
+      el('td', `$${row.usdPerHour.toFixed(2)}`, 'mono'),
+      el('td', formatUsdCents(row.monthlyHostedCents), 'mono'),
+      el('td', `${row.breakEvenMinutes.toLocaleString('en-US')} min`, 'mono'),
+      el('td', row.recommendedOption, 'mono')
+    );
+    ciMatrixRows.append(tr);
+  }
+}
+
+if (ciForm) {
+  document.querySelector('#ci-minutes').value = CI_RUNNER_PRESET.monthlyMinutes;
+  ciOs.value = CI_RUNNER_PRESET.os;
+  document.querySelector('#ci-self-hosted').value = CI_RUNNER_PRESET.selfHostedMonthlyUsd;
+  syncCiCoreOptions(CI_RUNNER_PRESET.cores);
+  ciOs.addEventListener('change', () => {
+    syncCiCoreOptions();
+    recalculateCiMatrix();
+  });
+  ciForm.addEventListener('input', recalculateCiMatrix);
+  recalculateCiMatrix();
+}
 
 setInputs(FINOPS_PRESETS.frontierRagAgent);
